@@ -1,6 +1,11 @@
 [build]
   publish = "."
 
+[build.environment]
+  # A Web API Key do Firebase e um identificador publico do cliente (restrito por HTTP referrer a ascd.netlify.app).
+  # Mantemos o Secrets Scanning ativo para todos os segredos reais, omitindo apenas esta chave publica do cliente.
+  SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES = "AIzaSyA4hpeVEkKQykjB9e6OmSJL-YnLSGVrBzM"
+
 [functions]
   directory = "netlify/functions"
 
