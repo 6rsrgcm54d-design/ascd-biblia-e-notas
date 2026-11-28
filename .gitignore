@@ -2,3 +2,14 @@
 Thumbs.db
 node_modules/
 *.log
+
+# Segredos e variaveis de ambiente (nunca commitar)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*serviceAccount*.json
+*firebase-adminsdk*.json
+.firebase/
+.netlify/

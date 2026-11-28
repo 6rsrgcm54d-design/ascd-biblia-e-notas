@@ -1,5 +1,5 @@
-// ASCD Service Worker - Versão v37 com Selos de Estudo, Alinhamento nas Caixas, Notas Alinhadas ao Topo e Diário Devocional
-const CACHE_NAME = 'ascd-cache-v37';
+// ASCD Service Worker - Versão v38 com Firebase Auth (Email/Google) e Sync Seguro via Netlify Function /api/sync
+const CACHE_NAME = 'ascd-cache-v38';
 const ASSETS = [
   './',
   './index.html',

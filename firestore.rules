@@ -1,0 +1,42 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny-by-default global: nada e publico nem acessivel sem regra explicita
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Colecao isolada por utilizador autenticado (Firebase Auth)
+    // Cada documento pertence exclusivamente ao seu dono (ownerUid == request.auth.uid)
+    match /users/{userId}/ascd_data/{docId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function isValidPayload() {
+        return request.resource.data.keys().hasOnly(['ownerUid', 'payload', 'updatedAt'])
+          && request.resource.data.ownerUid is string
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.payload is string
+          && request.resource.data.payload.size() > 0
+          && request.resource.data.payload.size() <= 900000
+          && request.resource.data.updatedAt is string
+          && request.resource.data.updatedAt.size() <= 40;
+      }
+
+      allow read: if isOwner()
+        && (!exists(resource) || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isOwner()
+        && isValidPayload();
+
+      allow update: if isOwner()
+        && resource.data.ownerUid == request.auth.uid
+        && isValidPayload();
+
+      allow delete: if isOwner()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+  }
+}

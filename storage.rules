@@ -1,0 +1,10 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Deny-by-default: a app nao utiliza Cloud Storage
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

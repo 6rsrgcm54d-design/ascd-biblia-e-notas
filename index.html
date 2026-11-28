@@ -26,7 +26,7 @@
 </head>
 <body>
 
-  <!-- ECRÃ DE BLOQUEIO DE SEGURANÇA (Palavra-passe) -->
+  <!-- ECRÃ DE AUTENTICAÇÃO SEGURA (Firebase Authentication) -->
   <div id="ascd-auth-lockscreen">
     <div class="auth-lock-card">
       <div class="auth-lock-icon">
@@ -35,12 +35,16 @@
           <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
         </svg>
       </div>
-      <h2 class="auth-lock-title">ASCD • Acesso Reservado</h2>
-      <p class="auth-lock-subtitle">Introduza a palavra-passe para aceder à Bíblia e às suas Anotações.</p>
+      <h2 class="auth-lock-title">ASCD • Conta Privada</h2>
+      <p class="auth-lock-subtitle">Inicie sessão com a sua conta para aceder em segurança à Bíblia e às suas anotações privadas.</p>
       
-      <form id="ascd-auth-form" onsubmit="event.preventDefault(); handleAuthSubmit();">
+      <form id="ascd-auth-form" onsubmit="event.preventDefault(); handleAuthSubmit('signin');">
+        <div class="auth-input-group" style="margin-bottom:10px;">
+          <input type="email" id="ascd-auth-email" class="auth-input" placeholder="Email" autocomplete="email" required autofocus>
+        </div>
+
         <div class="auth-input-group">
-          <input type="password" id="ascd-auth-input" class="auth-input" placeholder="Palavra-passe" autocomplete="current-password" autofocus>
+          <input type="password" id="ascd-auth-input" class="auth-input" placeholder="Palavra-passe (mín. 6 caracteres)" autocomplete="current-password" required>
           <button type="button" class="auth-toggle-pwd" id="btn-toggle-auth-pwd" title="Mostrar/Ocultar palavra-passe">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
@@ -51,12 +55,27 @@
 
         <label class="auth-remember-row">
           <input type="checkbox" id="ascd-auth-remember" checked>
-          <span>Lembrar neste dispositivo (iPad / PC)</span>
+          <span>Manter sessão iniciada neste dispositivo</span>
         </label>
 
-        <button type="submit" class="auth-btn-submit">
+        <button type="submit" class="auth-btn-submit" id="btn-auth-signin">
           Entrar na Aplicação
         </button>
+
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button type="button" class="btn btn-secondary" id="btn-auth-signup" onclick="handleAuthSubmit('signup')" style="flex:1; justify-content:center;">
+            Criar Conta
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-auth-google" onclick="handleGoogleSignIn()" style="flex:1; justify-content:center;">
+            Entrar com Google
+          </button>
+        </div>
+
+        <div style="text-align:center; margin-top:10px;">
+          <button type="button" id="btn-auth-reset" onclick="handlePasswordReset()" style="background:none; border:none; color:var(--text-muted); font-size:12px; cursor:pointer; text-decoration:underline;">
+            Esqueci a palavra-passe
+          </button>
+        </div>
 
         <div class="auth-error-msg" id="ascd-auth-error"></div>
       </form>
@@ -1322,6 +1341,9 @@
   <!-- Scripts -->
   <script src="js/bible-data.js"></script>
   <script src="js/devotional-data.js"></script>
+  <!-- Firebase Authentication Web SDK (apenas configuracao publica do cliente; segredos nunca vao para o browser) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="js/html2pdf.bundle.min.js"></script>
   <script src="js/app.js"></script>
   <script>

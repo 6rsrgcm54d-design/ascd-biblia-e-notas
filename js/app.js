@@ -62,40 +62,43 @@ const ASCD = {
   devotionalDrawerTab: 'recent'
 };
 
-// Conexão de Base de Dados na Nuvem (Firebase Cloud Firestore)
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBvUJfszFl9O8zgHJZ2zot2zw_SyVAVc00",
-  projectId: "ascd-app",
-  firestoreBaseUrl: "https://firestore.googleapis.com/v1/projects/ascd-app/databases/(default)/documents",
-  syncDocUrl: "https://firestore.googleapis.com/v1/projects/ascd-app/databases/(default)/documents/ascd_data/sync?key=AIzaSyBvUJfszFl9O8zgHJZ2zot2zw_SyVAVc00"
+// Configuracao publica do Firebase Web SDK (SEM chaves privadas nem segredos de servidor).
+// Substitua apiKey pela nova Web API Key restrita por dominio (HTTP referrer) gerada na Consola Firebase/GCP.
+const FIREBASE_CLIENT_CONFIG = window.ASCD_FIREBASE_CONFIG || {
+  apiKey: "AIzaSyA4hpeVEkKQykjB9e6OmSJL-YnLSGVrBzM",
+  authDomain: "ascd-app.firebaseapp.com",
+  projectId: "ascd-app"
 };
+
+// Endpoint seguro da Netlify Function (verifica o Firebase ID Token via Admin SDK no servidor)
+const SYNC_API_ENDPOINT = '/api/sync';
 
 let autoSyncTimeout = null;
 let isSyncingCloud = false;
+let ASCD_AUTH_INSTANCE = null;
+let ASCD_CURRENT_USER = null;
 
-// Configuração de Segurança e Palavra-passe
-const DEFAULT_AUTH_PASSWORD = 'ascd2026';
+async function getAuthIdToken(forceRefresh = false) {
+  if (!ASCD_CURRENT_USER || typeof ASCD_CURRENT_USER.getIdToken !== 'function') {
+    return null;
+  }
+  try {
+    return await ASCD_CURRENT_USER.getIdToken(forceRefresh);
+  } catch (err) {
+    console.warn('Erro ao obter ID token Firebase:', err);
+    return null;
+  }
+}
 
 function initAppSecurity() {
   const lockScreen = document.getElementById('ascd-auth-lockscreen');
+  const emailInput = document.getElementById('ascd-auth-email');
   const authInput = document.getElementById('ascd-auth-input');
   const authError = document.getElementById('ascd-auth-error');
-  const rememberCheckbox = document.getElementById('ascd-auth-remember');
   const togglePwdBtn = document.getElementById('btn-toggle-auth-pwd');
   const lockAppBtn = document.getElementById('btn-lock-app');
 
   if (!lockScreen) return;
-
-  // Verificar se o dispositivo já foi autenticado anteriormente com sucesso
-  const isRemembered = localStorage.getItem('ascd_auth_unlocked') === 'true';
-  if (isRemembered) {
-    lockScreen.classList.add('unlocked');
-  } else {
-    lockScreen.classList.remove('unlocked');
-    setTimeout(() => {
-      if (authInput) authInput.focus();
-    }, 150);
-  }
 
   // Alternar visibilidade da senha (olho)
   if (togglePwdBtn && authInput) {
@@ -108,53 +111,156 @@ function initAppSecurity() {
     });
   }
 
-  // Botão na barra superior para bloquear a app manualmente
+  // Inicializar Firebase Authentication no cliente
+  if (typeof firebase !== 'undefined' && typeof firebase.auth === 'function') {
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(FIREBASE_CLIENT_CONFIG);
+      }
+      ASCD_AUTH_INSTANCE = firebase.auth();
+
+      ASCD_AUTH_INSTANCE.onAuthStateChanged((user) => {
+        ASCD_CURRENT_USER = user || null;
+        if (user) {
+          lockScreen.classList.add('unlocked');
+          if (authError) authError.textContent = '';
+          const lockLabel = lockAppBtn?.querySelector('span');
+          if (lockLabel) lockLabel.textContent = 'Sair';
+          // So sincronizar com /api/sync quando autenticado
+          pullFromCloud(true);
+        } else {
+          lockScreen.classList.remove('unlocked');
+          const lockLabel = lockAppBtn?.querySelector('span');
+          if (lockLabel) lockLabel.textContent = 'Bloquear';
+          setTimeout(() => {
+            if (emailInput) emailInput.focus();
+          }, 150);
+        }
+      });
+    } catch (err) {
+      console.error('Erro ao inicializar Firebase Auth:', err);
+      if (authError) authError.textContent = 'Configuração Firebase Auth pendente (verifique a Web API Key).';
+    }
+  } else {
+    if (authError) authError.textContent = 'SDK Firebase Auth indisponível (verifique a ligação à Internet).';
+  }
+
+  // Botão na barra superior para terminar sessão (Sign Out)
   if (lockAppBtn) {
-    lockAppBtn.addEventListener('click', () => {
-      localStorage.removeItem('ascd_auth_unlocked');
+    lockAppBtn.addEventListener('click', async () => {
+      if (ASCD_AUTH_INSTANCE && ASCD_CURRENT_USER) {
+        try {
+          await ASCD_AUTH_INSTANCE.signOut();
+          showToast('🔒 Sessão terminada com segurança');
+        } catch (err) {
+          console.warn('Erro ao sair:', err);
+        }
+      }
       lockScreen.classList.remove('unlocked');
       if (authInput) {
         authInput.value = '';
         authInput.classList.remove('error');
-        authInput.focus();
       }
       if (authError) authError.textContent = '';
-      showToast('🔒 Aplicação bloqueada');
     });
   }
 }
 
-function handleAuthSubmit() {
-  const lockScreen = document.getElementById('ascd-auth-lockscreen');
+async function handleAuthSubmit(mode = 'signin') {
+  const emailInput = document.getElementById('ascd-auth-email');
   const authInput = document.getElementById('ascd-auth-input');
   const authError = document.getElementById('ascd-auth-error');
   const rememberCheckbox = document.getElementById('ascd-auth-remember');
 
-  if (!authInput) return;
-
-  const entered = (authInput.value || '').trim();
-  const currentPassword = localStorage.getItem('ascd_custom_password') || DEFAULT_AUTH_PASSWORD;
-
-  if (entered === currentPassword) {
-    authInput.classList.remove('error');
-    if (authError) authError.textContent = '';
-
-    // Se assinalado para lembrar no iPad / dispositivo
-    if (rememberCheckbox && rememberCheckbox.checked) {
-      localStorage.setItem('ascd_auth_unlocked', 'true');
-    } else {
-      localStorage.removeItem('ascd_auth_unlocked');
-    }
-
-    if (lockScreen) {
-      lockScreen.classList.add('unlocked');
-    }
-    showToast('✓ Acesso autorizado. Bem-vindo!');
-  } else {
-    authInput.classList.add('error');
-    if (authError) authError.textContent = 'Palavra-passe incorreta. Tente novamente.';
-    authInput.select();
+  if (!ASCD_AUTH_INSTANCE) {
+    if (authError) authError.textContent = 'Firebase Auth não inicializado. Configure a Web API Key.';
+    return;
   }
+
+  const email = (emailInput?.value || '').trim();
+  const password = (authInput?.value || '').trim();
+
+  if (!email || !password) {
+    if (authError) authError.textContent = 'Preencha o email e a palavra-passe.';
+    return;
+  }
+
+  try {
+    if (authError) authError.textContent = 'A autenticar...';
+    const persistence = (rememberCheckbox && rememberCheckbox.checked)
+      ? firebase.auth.Auth.Persistence.LOCAL
+      : firebase.auth.Auth.Persistence.SESSION;
+    await ASCD_AUTH_INSTANCE.setPersistence(persistence);
+
+    if (mode === 'signup') {
+      await ASCD_AUTH_INSTANCE.createUserWithEmailAndPassword(email, password);
+      showToast('✓ Conta criada e sessão iniciada!');
+    } else {
+      await ASCD_AUTH_INSTANCE.signInWithEmailAndPassword(email, password);
+      showToast('✓ Sessão iniciada com sucesso!');
+    }
+  } catch (err) {
+    if (authInput) authInput.classList.add('error');
+    if (authError) authError.textContent = mapFirebaseAuthError(err);
+  }
+}
+
+async function handleGoogleSignIn() {
+  const authError = document.getElementById('ascd-auth-error');
+  const rememberCheckbox = document.getElementById('ascd-auth-remember');
+  if (!ASCD_AUTH_INSTANCE) {
+    if (authError) authError.textContent = 'Firebase Auth não inicializado. Configure a Web API Key.';
+    return;
+  }
+  try {
+    const persistence = (rememberCheckbox && rememberCheckbox.checked)
+      ? firebase.auth.Auth.Persistence.LOCAL
+      : firebase.auth.Auth.Persistence.SESSION;
+    await ASCD_AUTH_INSTANCE.setPersistence(persistence);
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await ASCD_AUTH_INSTANCE.signInWithPopup(provider);
+    showToast('✓ Sessão iniciada com Google!');
+  } catch (err) {
+    if (authError) authError.textContent = mapFirebaseAuthError(err);
+  }
+}
+
+async function handlePasswordReset() {
+  const emailInput = document.getElementById('ascd-auth-email');
+  const authError = document.getElementById('ascd-auth-error');
+  const email = (emailInput?.value || '').trim();
+  if (!ASCD_AUTH_INSTANCE) return;
+  if (!email) {
+    if (authError) authError.textContent = 'Introduza o seu email primeiro para recuperar a palavra-passe.';
+    return;
+  }
+  try {
+    await ASCD_AUTH_INSTANCE.sendPasswordResetEmail(email);
+    if (authError) authError.textContent = '';
+    showToast('📧 Email de recuperação enviado!');
+  } catch (err) {
+    if (authError) authError.textContent = mapFirebaseAuthError(err);
+  }
+}
+
+function mapFirebaseAuthError(err) {
+  const code = err?.code || '';
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return 'Email ou palavra-passe incorretos.';
+  }
+  if (code === 'auth/email-already-in-use') {
+    return 'Este email já tem uma conta registada.';
+  }
+  if (code === 'auth/weak-password') {
+    return 'A palavra-passe deve ter pelo menos 6 caracteres.';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'Formato de email inválido.';
+  }
+  if (code === 'auth/popup-closed-by-user') {
+    return 'Janela de login Google fechada antes de concluir.';
+  }
+  return err?.message || 'Erro de autenticação. Tente novamente.';
 }
 
 // Inicialização Geral
@@ -176,24 +282,21 @@ document.addEventListener('DOMContentLoaded', () => {
   initSheetsSyncIndicator();
   setupHardwareKeyboardMode();
 
-  // Ao abrir o app em qualquer aparelho, puxa automaticamente os dados da nuvem Firebase
-  setTimeout(() => {
-    pullFromCloud(true);
-  }, 400);
+  // A sincronização inicial é disparada apenas por onAuthStateChanged quando o utilizador está autenticado.
 
-  // Ao focar a janela ou voltar à aba no computador ou iPad, puxar imediatamente novidades da nuvem
+  // Ao focar a janela ou voltar à aba no computador ou iPad, puxar novidades apenas se autenticado
   window.addEventListener('focus', () => {
-    pullFromCloud(true);
+    if (ASCD_CURRENT_USER) pullFromCloud(true);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && ASCD_CURRENT_USER) {
       pullFromCloud(true);
     }
   });
 
-  // Verificação periódica em segundo plano (a cada 20s) para manter todos os iPads e computadores sempre alinhados
+  // Verificação periódica em segundo plano (a cada 20s) apenas com sessão autenticada
   setInterval(() => {
-    if (navigator.onLine && !isSyncingCloud && document.visibilityState === 'visible') {
+    if (ASCD_CURRENT_USER && navigator.onLine && !isSyncingCloud && document.visibilityState === 'visible') {
       pullFromCloud(true);
     }
   }, 20000);
@@ -4800,6 +4903,10 @@ function initSheetsSyncIndicator() {
  * 3. Atualiza o indicador visual no cabeçalho
  */
 async function syncAllNow(showToasts = true) {
+  if (!ASCD_CURRENT_USER) {
+    if (showToasts) showToast('🔒 Inicie sessão para sincronizar com a Nuvem.');
+    return;
+  }
   if (!navigator.onLine) {
     if (showToasts) showToast('⚠️ Sem ligação à Internet no momento.');
     return;
@@ -4846,6 +4953,7 @@ function triggerAutoSyncToCloud(immediate = false) {
 
 async function executeCloudSync(isAuto = false) {
   if (!navigator.onLine) return;
+  if (!ASCD_CURRENT_USER) return; // Nunca chamar /api/sync sem utilizador autenticado
   if (isSyncingCloud) return;
   isSyncingCloud = true;
 
@@ -4889,20 +4997,20 @@ async function executeCloudSync(isAuto = false) {
   };
 
   try {
-    const res = await fetch(FIREBASE_CONFIG.syncDocUrl, {
+    const idToken = await getAuthIdToken();
+    if (!idToken) {
+      updateSyncPillBadge('error');
+      return;
+    }
+
+    const res = await fetch(SYNC_API_ENDPOINT, {
       method: 'PATCH',
       headers: {
+        'Authorization': `Bearer ${idToken}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        fields: {
-          payload: {
-            stringValue: JSON.stringify(payload)
-          },
-          updatedAt: {
-            stringValue: new Date().toISOString()
-          }
-        }
+        payload: JSON.stringify(payload)
       })
     });
 
@@ -4971,15 +5079,23 @@ function getCleanBibleNotesForSync() {
  */
 async function pullFromCloud(silent = false) {
   if (!navigator.onLine) return false;
+  if (!ASCD_CURRENT_USER) return false; // Nunca chamar /api/sync sem utilizador autenticado
   if (isSyncingCloud) return false;
   isSyncingCloud = true;
 
   updateSyncPillBadge('syncing');
 
   try {
-    const res = await fetch(FIREBASE_CONFIG.syncDocUrl, {
+    const idToken = await getAuthIdToken();
+    if (!idToken) {
+      updateSyncPillBadge('error');
+      return false;
+    }
+
+    const res = await fetch(SYNC_API_ENDPOINT, {
       method: 'GET',
       headers: {
+        'Authorization': `Bearer ${idToken}`,
         'Accept': 'application/json'
       }
     });
@@ -4993,12 +5109,12 @@ async function pullFromCloud(silent = false) {
     }
 
     const doc = await res.json();
-    if (!doc || !doc.fields || !doc.fields.payload || !doc.fields.payload.stringValue) {
+    if (!doc || typeof doc.payload !== 'string' || !doc.payload) {
       updateSyncPillBadge('success');
       return false;
     }
 
-    const remotePayload = JSON.parse(doc.fields.payload.stringValue);
+    const remotePayload = JSON.parse(doc.payload);
     const d = remotePayload.rawItems || {};
     const remoteDeletedIds = remotePayload.deletedIds || [];
     let addedCount = 0;
