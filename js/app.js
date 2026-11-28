@@ -205,26 +205,6 @@ async function handleAuthSubmit(mode = 'signin') {
   }
 }
 
-async function handleGoogleSignIn() {
-  const authError = document.getElementById('ascd-auth-error');
-  const rememberCheckbox = document.getElementById('ascd-auth-remember');
-  if (!ASCD_AUTH_INSTANCE) {
-    if (authError) authError.textContent = 'Firebase Auth não inicializado. Configure a Web API Key.';
-    return;
-  }
-  try {
-    const persistence = (rememberCheckbox && rememberCheckbox.checked)
-      ? firebase.auth.Auth.Persistence.LOCAL
-      : firebase.auth.Auth.Persistence.SESSION;
-    await ASCD_AUTH_INSTANCE.setPersistence(persistence);
-    const provider = new firebase.auth.GoogleAuthProvider();
-    await ASCD_AUTH_INSTANCE.signInWithPopup(provider);
-    showToast('✓ Sessão iniciada com Google!');
-  } catch (err) {
-    if (authError) authError.textContent = mapFirebaseAuthError(err);
-  }
-}
-
 async function handlePasswordReset() {
   const emailInput = document.getElementById('ascd-auth-email');
   const authError = document.getElementById('ascd-auth-error');

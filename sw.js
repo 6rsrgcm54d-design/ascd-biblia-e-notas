@@ -1,5 +1,5 @@
-// ASCD Service Worker - Versão v38 com Firebase Auth (Email/Google) e Sync Seguro via Netlify Function /api/sync
-const CACHE_NAME = 'ascd-cache-v38';
+// ASCD Service Worker - Versão v39 com Login Firebase Auth (Email/Palavra-passe + Criar Conta)
+const CACHE_NAME = 'ascd-cache-v39';
 const ASSETS = [
   './',
   './index.html',

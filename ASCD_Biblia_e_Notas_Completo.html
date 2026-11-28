@@ -3961,9 +3961,6 @@ body.ascd-printing #ascd-print-container .document-page .content {
           <button type="button" class="btn btn-secondary" id="btn-auth-signup" onclick="handleAuthSubmit('signup')" style="flex:1; justify-content:center;">
             Criar Conta
           </button>
-          <button type="button" class="btn btn-secondary" id="btn-auth-google" onclick="handleGoogleSignIn()" style="flex:1; justify-content:center;">
-            Entrar com Google
-          </button>
         </div>
 
         <div style="text-align:center; margin-top:10px;">
@@ -16982,26 +16979,6 @@ async function handleAuthSubmit(mode = 'signin') {
     }
   } catch (err) {
     if (authInput) authInput.classList.add('error');
-    if (authError) authError.textContent = mapFirebaseAuthError(err);
-  }
-}
-
-async function handleGoogleSignIn() {
-  const authError = document.getElementById('ascd-auth-error');
-  const rememberCheckbox = document.getElementById('ascd-auth-remember');
-  if (!ASCD_AUTH_INSTANCE) {
-    if (authError) authError.textContent = 'Firebase Auth não inicializado. Configure a Web API Key.';
-    return;
-  }
-  try {
-    const persistence = (rememberCheckbox && rememberCheckbox.checked)
-      ? firebase.auth.Auth.Persistence.LOCAL
-      : firebase.auth.Auth.Persistence.SESSION;
-    await ASCD_AUTH_INSTANCE.setPersistence(persistence);
-    const provider = new firebase.auth.GoogleAuthProvider();
-    await ASCD_AUTH_INSTANCE.signInWithPopup(provider);
-    showToast('✓ Sessão iniciada com Google!');
-  } catch (err) {
     if (authError) authError.textContent = mapFirebaseAuthError(err);
   }
 }
