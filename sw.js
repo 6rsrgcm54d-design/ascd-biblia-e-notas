@@ -1,5 +1,5 @@
-// ASCD Service Worker - Versão v61 com Exportação Nativa .RTF para Apple Pages no iPad
-const CACHE_NAME = 'ascd-cache-v61';
+// ASCD Service Worker - Versão v62 com Transferência Direta .docx para Abrir no Apple Pages no iPad
+const CACHE_NAME = 'ascd-cache-v62';
 const ASSETS = [
   './',
   './index.html',

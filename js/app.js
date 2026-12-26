@@ -4438,8 +4438,9 @@ function exportToDoc(item, typeName = 'Registro') {
 }
 
 /**
- * Exportar múltiplos registros selecionados para Apple Pages (.rtf nativo da Apple)
- * Abre diretamente no Apple Pages no iPad/iPhone/Mac sem aparecer como "Documento Word"!
+ * Exportar múltiplos registros selecionados para Apple Pages (.docx real OOXML)
+ * Usa transferência direta no iPad (em vez do menu de partilha restrito do Safari)
+ * para guardar em Transferências/Ficheiros e abrir diretamente no Apple Pages!
  */
 function exportBatchToDoc(items, typeName = 'Registros', filename = 'ASCD_Export') {
   if (!items || items.length === 0) {
@@ -4449,18 +4450,20 @@ function exportBatchToDoc(items, typeName = 'Registros', filename = 'ASCD_Export
 
   const pal = getExportThemePalette();
 
-  if (typeof ASCD_DocxExport !== 'undefined' && typeof ASCD_DocxExport.generateRtfBlob === 'function') {
+  if (typeof ASCD_DocxExport !== 'undefined' && typeof ASCD_DocxExport.generateDocxBlob === 'function') {
     try {
-      const blob = ASCD_DocxExport.generateRtfBlob(items, {
+      const blob = ASCD_DocxExport.generateDocxBlob(items, {
         palette: pal,
         typeName: typeName,
         formatDate: formatDateShort
       });
-      triggerDownload(blob, `${cleanFilename(filename)}.rtf`);
-      showToast('📄 Ficheiro para Apple Pages (.rtf) pronto! Escolha "Pages" ou "Guardar em Ficheiros".');
+      // preferDirectDownload = true: no iPad descarrega diretamente para Transferências/Ficheiros
+      // onde o iPadOS mostra o botão "Abrir no Pages" (o menu navigator.share da Apple oculta o Pages)
+      triggerDownload(blob, `${cleanFilename(filename)}.docx`, true);
+      showToast('📄 Ficheiro transferido! Toque no ficheiro em Transferências/Ficheiros para abrir no Apple Pages.');
       return;
     } catch (err) {
-      console.error('Erro ao gerar .rtf para Apple Pages:', err);
+      console.error('Erro ao gerar documento para Apple Pages:', err);
       showToast('⚠️ Erro ao gerar documento para Pages: ' + err.message);
       return;
     }
@@ -6120,14 +6123,15 @@ function downloadDirectPdf(itemsHtml, title) {
  * Disparador universal de download compatível com iPadOS, iOS Safari e Desktop
  * Utiliza Web Share API com File apenas no iOS/iPadOS; no computador transfere diretamente.
  */
-async function triggerDownload(blob, filename) {
+async function triggerDownload(blob, filename, preferDirectDownload = false) {
   const isIOS = (typeof navigator !== 'undefined') && (
     /iPad|iPhone|iPod/.test(navigator.userAgent) || 
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   );
 
-  // 1. No iPad/iPhone: tentar Web Share API nativa com File (Permite Salvar em Ficheiros / Abrir no Pages/Word)
-  if (isIOS && typeof navigator !== 'undefined' && navigator.canShare && typeof File !== 'undefined') {
+  // 1. No iPad/iPhone: usar Web Share API apenas quando NÃO for pedido download direto
+  // (para documentos Apple Pages usamos download direto para aparecer em Transferências/Ficheiros -> Abrir no Pages)
+  if (!preferDirectDownload && isIOS && typeof navigator !== 'undefined' && navigator.canShare && typeof File !== 'undefined') {
     try {
       const cleanMime = (blob.type || '').split(';')[0].trim() || 'application/octet-stream';
       const file = new File([blob], filename, { 
