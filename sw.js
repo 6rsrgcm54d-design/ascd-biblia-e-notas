@@ -1,5 +1,5 @@
-// ASCD Service Worker - Versão v60 com Exportação Otimizada para Apple Pages (.docx com docProps)
-const CACHE_NAME = 'ascd-cache-v60';
+// ASCD Service Worker - Versão v61 com Exportação Nativa .RTF para Apple Pages no iPad
+const CACHE_NAME = 'ascd-cache-v61';
 const ASSETS = [
   './',
   './index.html',

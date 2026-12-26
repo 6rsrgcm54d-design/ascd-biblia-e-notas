@@ -4438,8 +4438,8 @@ function exportToDoc(item, typeName = 'Registro') {
 }
 
 /**
- * Exportar múltiplos registros selecionados para documento Word real (.docx / OOXML)
- * 100% compatível com Microsoft Word (iPad & PC), Apple Pages e Google Docs!
+ * Exportar múltiplos registros selecionados para Apple Pages (.rtf nativo da Apple)
+ * Abre diretamente no Apple Pages no iPad/iPhone/Mac sem aparecer como "Documento Word"!
  */
 function exportBatchToDoc(items, typeName = 'Registros', filename = 'ASCD_Export') {
   if (!items || items.length === 0) {
@@ -4449,24 +4449,24 @@ function exportBatchToDoc(items, typeName = 'Registros', filename = 'ASCD_Export
 
   const pal = getExportThemePalette();
 
-  if (typeof ASCD_DocxExport !== 'undefined' && typeof ASCD_DocxExport.generateDocxBlob === 'function') {
+  if (typeof ASCD_DocxExport !== 'undefined' && typeof ASCD_DocxExport.generateRtfBlob === 'function') {
     try {
-      const blob = ASCD_DocxExport.generateDocxBlob(items, {
+      const blob = ASCD_DocxExport.generateRtfBlob(items, {
         palette: pal,
         typeName: typeName,
         formatDate: formatDateShort
       });
-      triggerDownload(blob, `${cleanFilename(filename)}.docx`);
-      showToast('📄 Documento (.docx) pronto — selecione "Pages" no menu de partilha do iPad!');
+      triggerDownload(blob, `${cleanFilename(filename)}.rtf`);
+      showToast('📄 Ficheiro para Apple Pages (.rtf) pronto! Escolha "Pages" ou "Guardar em Ficheiros".');
       return;
     } catch (err) {
-      console.error('Erro ao gerar .docx nativo:', err);
-      showToast('⚠️ Erro ao gerar documento .docx: ' + err.message);
+      console.error('Erro ao gerar .rtf para Apple Pages:', err);
+      showToast('⚠️ Erro ao gerar documento para Pages: ' + err.message);
       return;
     }
   }
 
-  showToast('⚠️ Módulo de exportação .docx indisponível. Atualize a página.');
+  showToast('⚠️ Módulo de exportação indisponível. Atualize a página.');
 }
 
 /**
