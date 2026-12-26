@@ -2757,7 +2757,7 @@ function renderNotesList(filterQuery = '') {
           <span class="note-date">${n.date}</span>
           
           <div class="card-export-mini-group" onclick="event.stopPropagation()">
-            <button class="btn-mini-export" title="Exportar para DOC" onclick="exportNoteById('${n.id}', 'doc')">DOC</button>
+            <button class="btn-mini-export" title="Exportar para Apple Pages (.docx)" onclick="exportNoteById('${n.id}', 'doc')">Pages</button>
             <button class="btn-mini-export" title="Exportar para PDF" onclick="exportNoteById('${n.id}', 'pdf')">PDF</button>
             <button class="btn-icon-subtle" onclick="deleteNote(event, '${n.id}')" title="Excluir Nota" style="margin-left: 4px;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
@@ -3075,7 +3075,7 @@ function renderSermonsList(filterQuery = '') {
           <span class="note-date">${formatDateShort(s.date)}</span>
           
           <div class="card-export-mini-group" onclick="event.stopPropagation()">
-            <button class="btn-mini-export" title="Exportar para DOC" onclick="exportSermonById('${s.id}', 'doc')">DOC</button>
+            <button class="btn-mini-export" title="Exportar para Apple Pages (.docx)" onclick="exportSermonById('${s.id}', 'doc')">Pages</button>
             <button class="btn-mini-export" title="Exportar para PDF" onclick="exportSermonById('${s.id}', 'pdf')">PDF</button>
             <button class="btn-icon-subtle" onclick="deleteSermon(event, '${s.id}')" title="Excluir Sermão" style="margin-left: 4px;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
@@ -4457,7 +4457,7 @@ function exportBatchToDoc(items, typeName = 'Registros', filename = 'ASCD_Export
         formatDate: formatDateShort
       });
       triggerDownload(blob, `${cleanFilename(filename)}.docx`);
-      showToast('📄 Ficheiro Word (.docx) pronto para abrir no Word, Pages ou Google Docs!');
+      showToast('📄 Documento (.docx) pronto — selecione "Pages" no menu de partilha do iPad!');
       return;
     } catch (err) {
       console.error('Erro ao gerar .docx nativo:', err);

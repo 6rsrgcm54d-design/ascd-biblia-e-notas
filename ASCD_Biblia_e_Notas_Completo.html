@@ -5078,7 +5078,7 @@ body {
               </label>
               <span class="batch-counter" id="sermons-selected-counter">0 selecionados</span>
               <div style="display:flex; gap:6px; align-items:center; margin-left:auto; flex-wrap:wrap;">
-                <button class="btn btn-secondary btn-sm" id="btn-batch-sermons-doc">📄 Exportar DOC</button>
+                <button class="btn btn-secondary btn-sm" id="btn-batch-sermons-doc">📄 Exportar Pages (.docx)</button>
                 <button class="btn btn-secondary btn-sm" id="btn-batch-sermons-pdf">🖨️ Exportar PDF</button>
                 <button class="btn btn-secondary btn-sm" id="btn-batch-sermons-del" style="color:#B91C1C; border-color:#F87171;">🗑️ Excluir</button>
               </div>
@@ -5331,8 +5331,8 @@ body {
 
                   <div class="export-actions-row">
                     <span style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Exportar:</span>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-journal-doc" title="Exportar para documento Word (.doc)">
-                      📄 DOC
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-export-journal-doc" title="Exportar para Apple Pages / Word (.docx)">
+                      📄 Pages
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-export-journal-pdf" title="Exportar / Imprimir em PDF">
                       🖨️ PDF
@@ -5375,7 +5375,7 @@ body {
               </label>
               <span class="batch-counter" id="notes-selected-counter">0 selecionadas</span>
               <div style="display:flex; gap:6px; align-items:center; margin-left:auto; flex-wrap:wrap;">
-                <button class="btn btn-secondary btn-sm" id="btn-batch-notes-doc">📄 Exportar DOC</button>
+                <button class="btn btn-secondary btn-sm" id="btn-batch-notes-doc">📄 Exportar Pages (.docx)</button>
                 <button class="btn btn-secondary btn-sm" id="btn-batch-notes-pdf">🖨️ Exportar PDF</button>
                 <button class="btn btn-secondary btn-sm" id="btn-batch-notes-del" style="color:#B91C1C; border-color:#F87171;">🗑️ Excluir</button>
               </div>
@@ -5612,7 +5612,7 @@ body {
         <!-- Exportações do Sermão -->
         <div style="display:flex; gap:6px; align-items:center;">
           <span style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Exportar:</span>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-sermon-doc">📄 DOC</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-sermon-doc" title="Exportar para Apple Pages / Word (.docx)">📄 Pages</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-sermon-pdf">🖨️ PDF</button>
         </div>
 
@@ -5746,7 +5746,7 @@ body {
         <!-- Exportações da Nota -->
         <div style="display:flex; gap:6px; align-items:center;">
           <span style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Exportar:</span>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-note-doc">📄 DOC</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-note-doc" title="Exportar para Apple Pages / Word (.docx)">📄 Pages</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-note-pdf">🖨️ PDF</button>
         </div>
 
@@ -18298,7 +18298,10 @@ if (typeof module !== 'undefined' && module.exports) {
       }
     });
 
-    // ── Montar ficheiros XML do pacote .docx ──
+    // ── Montar ficheiros XML do pacote .docx (com docProps para 100% compatibilidade com Apple Pages) ──
+    const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const docTitle = (items[0] && items[0].title) ? items[0].title : 'Documento ASCD';
+
     const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -18309,12 +18312,32 @@ if (typeof module !== 'undefined' && module.exports) {
   <Default Extension="gif" ContentType="image/gif"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+  <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 </Types>`;
 
     const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
 </Relationships>`;
+
+    const corePropsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+                   xmlns:dc="http://purl.org/dc/elements/1.1/"
+                   xmlns:dcterms="http://purl.org/dc/terms/"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <dc:title>${xmlEsc(docTitle)}</dc:title>
+  <dc:creator>ASCD Notas</dc:creator>
+  <dcterms:created xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:created>
+  <dcterms:modified xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:modified>
+</cp:coreProperties>`;
+
+    const appPropsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
+  <Application>ASCD Notas</Application>
+</Properties>`;
 
     const mediaRels = mediaList.map(m =>
       `  <Relationship Id="${m.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${m.target}"/>`
@@ -18367,6 +18390,8 @@ ${mediaRels}
     const zipEntries = [
       { name: '[Content_Types].xml', data: strToUtf8Bytes(contentTypesXml) },
       { name: '_rels/.rels', data: strToUtf8Bytes(rootRelsXml) },
+      { name: 'docProps/core.xml', data: strToUtf8Bytes(corePropsXml) },
+      { name: 'docProps/app.xml', data: strToUtf8Bytes(appPropsXml) },
       { name: 'word/_rels/document.xml.rels', data: strToUtf8Bytes(docRelsXml) },
       { name: 'word/styles.xml', data: strToUtf8Bytes(stylesXml) },
       { name: 'word/document.xml', data: strToUtf8Bytes(documentXml) }
@@ -21149,7 +21174,7 @@ function renderNotesList(filterQuery = '') {
           <span class="note-date">${n.date}</span>
           
           <div class="card-export-mini-group" onclick="event.stopPropagation()">
-            <button class="btn-mini-export" title="Exportar para DOC" onclick="exportNoteById('${n.id}', 'doc')">DOC</button>
+            <button class="btn-mini-export" title="Exportar para Apple Pages (.docx)" onclick="exportNoteById('${n.id}', 'doc')">Pages</button>
             <button class="btn-mini-export" title="Exportar para PDF" onclick="exportNoteById('${n.id}', 'pdf')">PDF</button>
             <button class="btn-icon-subtle" onclick="deleteNote(event, '${n.id}')" title="Excluir Nota" style="margin-left: 4px;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
@@ -21467,7 +21492,7 @@ function renderSermonsList(filterQuery = '') {
           <span class="note-date">${formatDateShort(s.date)}</span>
           
           <div class="card-export-mini-group" onclick="event.stopPropagation()">
-            <button class="btn-mini-export" title="Exportar para DOC" onclick="exportSermonById('${s.id}', 'doc')">DOC</button>
+            <button class="btn-mini-export" title="Exportar para Apple Pages (.docx)" onclick="exportSermonById('${s.id}', 'doc')">Pages</button>
             <button class="btn-mini-export" title="Exportar para PDF" onclick="exportSermonById('${s.id}', 'pdf')">PDF</button>
             <button class="btn-icon-subtle" onclick="deleteSermon(event, '${s.id}')" title="Excluir Sermão" style="margin-left: 4px;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
@@ -22849,7 +22874,7 @@ function exportBatchToDoc(items, typeName = 'Registros', filename = 'ASCD_Export
         formatDate: formatDateShort
       });
       triggerDownload(blob, `${cleanFilename(filename)}.docx`);
-      showToast('📄 Ficheiro Word (.docx) pronto para abrir no Word, Pages ou Google Docs!');
+      showToast('📄 Documento (.docx) pronto — selecione "Pages" no menu de partilha do iPad!');
       return;
     } catch (err) {
       console.error('Erro ao gerar .docx nativo:', err);

@@ -477,7 +477,10 @@
       }
     });
 
-    // ── Montar ficheiros XML do pacote .docx ──
+    // ── Montar ficheiros XML do pacote .docx (com docProps para 100% compatibilidade com Apple Pages) ──
+    const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const docTitle = (items[0] && items[0].title) ? items[0].title : 'Documento ASCD';
+
     const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -488,12 +491,32 @@
   <Default Extension="gif" ContentType="image/gif"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+  <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 </Types>`;
 
     const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
 </Relationships>`;
+
+    const corePropsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+                   xmlns:dc="http://purl.org/dc/elements/1.1/"
+                   xmlns:dcterms="http://purl.org/dc/terms/"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <dc:title>${xmlEsc(docTitle)}</dc:title>
+  <dc:creator>ASCD Notas</dc:creator>
+  <dcterms:created xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:created>
+  <dcterms:modified xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:modified>
+</cp:coreProperties>`;
+
+    const appPropsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
+  <Application>ASCD Notas</Application>
+</Properties>`;
 
     const mediaRels = mediaList.map(m =>
       `  <Relationship Id="${m.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${m.target}"/>`
@@ -546,6 +569,8 @@ ${mediaRels}
     const zipEntries = [
       { name: '[Content_Types].xml', data: strToUtf8Bytes(contentTypesXml) },
       { name: '_rels/.rels', data: strToUtf8Bytes(rootRelsXml) },
+      { name: 'docProps/core.xml', data: strToUtf8Bytes(corePropsXml) },
+      { name: 'docProps/app.xml', data: strToUtf8Bytes(appPropsXml) },
       { name: 'word/_rels/document.xml.rels', data: strToUtf8Bytes(docRelsXml) },
       { name: 'word/styles.xml', data: strToUtf8Bytes(stylesXml) },
       { name: 'word/document.xml', data: strToUtf8Bytes(documentXml) }
