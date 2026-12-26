@@ -1,5 +1,5 @@
-// ASCD Service Worker - Versão v58 com PDF/DOC na Cor do Tema (Fundo Branco), DOC Corrigido e Sem Excel nos Textos
-const CACHE_NAME = 'ascd-cache-v58';
+// ASCD Service Worker - Versão v59 com Exportação Nativa .DOCX (Word, Pages & Google Docs no iPad)
+const CACHE_NAME = 'ascd-cache-v59';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './js/bible-data.js',
   './js/devotional-data.js',
   './js/html2pdf.bundle.min.js',
+  './js/docx-export.js',
   './js/app.js',
   './manifest.json',
   './icons/icon.svg',

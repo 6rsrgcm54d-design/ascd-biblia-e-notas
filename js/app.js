@@ -4438,7 +4438,8 @@ function exportToDoc(item, typeName = 'Registro') {
 }
 
 /**
- * Exportar múltiplos registros selecionados para documento Word (.doc) compatível com Word, Pages e Google Docs
+ * Exportar múltiplos registros selecionados para documento Word real (.docx / OOXML)
+ * 100% compatível com Microsoft Word (iPad & PC), Apple Pages e Google Docs!
  */
 function exportBatchToDoc(items, typeName = 'Registros', filename = 'ASCD_Export') {
   if (!items || items.length === 0) {
@@ -4448,110 +4449,24 @@ function exportBatchToDoc(items, typeName = 'Registros', filename = 'ASCD_Export
 
   const pal = getExportThemePalette();
 
-  const itemsHtml = items.map((item, index) => {
-    const metaHtml = buildCleanExportMetaLines(item, typeName);
-    const cleanContent = cleanHtmlForWhiteBgExport(item.content || '');
-    const cleanPrayer = cleanHtmlForWhiteBgExport(item.prayer || '');
-
-    let prayerHtml = '';
-    if (cleanPrayer && stripHtml(cleanPrayer).trim()) {
-      prayerHtml = `
-        <div style="margin-top: 14pt; background-color: #FFFFFF; border-left: 3pt solid ${pal.accent}; padding: 8pt 12pt;">
-          <p style="margin:0 0 6pt 0; color:${pal.accentDark}; font-weight:bold; font-size:11pt;">Devocional:</p>
-          <div style="background-color:#FFFFFF; color:#1C1C1E;">${cleanPrayer}</div>
-        </div>
-      `;
+  if (typeof ASCD_DocxExport !== 'undefined' && typeof ASCD_DocxExport.generateDocxBlob === 'function') {
+    try {
+      const blob = ASCD_DocxExport.generateDocxBlob(items, {
+        palette: pal,
+        typeName: typeName,
+        formatDate: formatDateShort
+      });
+      triggerDownload(blob, `${cleanFilename(filename)}.docx`);
+      showToast('📄 Ficheiro Word (.docx) pronto para abrir no Word, Pages ou Google Docs!');
+      return;
+    } catch (err) {
+      console.error('Erro ao gerar .docx nativo:', err);
+      showToast('⚠️ Erro ao gerar documento .docx: ' + err.message);
+      return;
     }
+  }
 
-    let tasksHtml = '';
-    if (item.tasks && item.tasks.length > 0) {
-      tasksHtml = `
-        <div style="margin-top: 14pt; background-color: #FFFFFF; border-left: 3pt solid ${pal.accent}; padding: 8pt 12pt;">
-          <p style="margin:0 0 6pt 0; color:${pal.accentDark}; font-weight:bold; font-size:11pt;">O que Fazer / Metas:</p>
-          <ul style="margin:0; padding-left:18pt; color:#1C1C1E;">
-            ${item.tasks.map(t => `<li style="margin-bottom:3pt;">[${t.done ? 'X' : ' '}] ${escapeHtml(t.text)}</li>`).join('')}
-          </ul>
-        </div>
-      `;
-    }
-
-    let attachmentsHtml = '';
-    if (Array.isArray(item.attachments) && item.attachments.length > 0) {
-      const attItems = item.attachments.map(att => {
-        if (att.isImage && att.dataUrl) {
-          return `<p style="margin:8pt 0;"><img src="${att.dataUrl}" width="480" style="max-width:100%; height:auto;"><br><span style="font-size:9pt; color:#666666;">${escapeHtml(att.name)}</span></p>`;
-        }
-        return `<p style="margin:4pt 0; font-size:10pt; color:#333333;">• Anexo: ${escapeHtml(att.name)}</p>`;
-      }).join('');
-      attachmentsHtml = `<div style="margin-top:14pt; border-top:1pt solid ${pal.border}; padding-top:8pt;">${attItems}</div>`;
-    }
-
-    const isLast = index === items.length - 1;
-    const pageBreak = isLast ? '' : '<br clear="all" style="page-break-before:always;" />';
-
-    return `
-      <div style="background-color:#FFFFFF; color:#1C1C1E;">
-        <h1 style="font-size:18pt; color:${pal.accentDark}; border-bottom:2pt solid ${pal.accent}; padding-bottom:6pt; margin:0 0 10pt 0; font-family:Georgia, 'Times New Roman', serif;">${escapeHtml(item.title || 'Anotação ASCD')}</h1>
-        <div style="background-color:${pal.tintBg}; border-left:3pt solid ${pal.accent}; padding:8pt 12pt; margin-bottom:14pt; font-size:10pt; color:#374151;">
-          ${metaHtml}
-        </div>
-        ${prayerHtml}
-        ${tasksHtml}
-        <div style="margin-top:12pt; background-color:#FFFFFF; color:#1C1C1E; font-size:11.5pt; line-height:1.6;">
-          ${cleanContent || '<p><em>Nenhum texto adicional gravado.</em></p>'}
-        </div>
-        ${attachmentsHtml}
-      </div>
-      ${pageBreak}
-    `;
-  }).join('');
-
-  const docHtml = `<!DOCTYPE html>
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:w="urn:schemas-microsoft-com:office:word"
-      xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-  <title>${escapeHtml(filename)}</title>
-  <!--[if gte mso 9]>
-  <xml>
-    <w:WordDocument>
-      <w:View>Print</w:View>
-      <w:Zoom>100</w:Zoom>
-      <w:DoNotOptimizeForBrowser/>
-    </w:WordDocument>
-  </xml>
-  <![endif]-->
-  <style>
-    @page WordSection1 {
-      size: 21.0cm 29.7cm;
-      margin: 2.0cm 2.0cm 2.0cm 2.0cm;
-    }
-    div.WordSection1 { page: WordSection1; }
-    body {
-      background-color: #FFFFFF;
-      color: #1C1C1E;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 11.5pt;
-      line-height: 1.6;
-      margin: 0;
-    }
-    p { margin: 0 0 8pt 0; background-color: #FFFFFF; }
-    img { max-width: 100%; height: auto; }
-    figure { margin: 10pt 0; padding: 0; background-color: #FFFFFF; }
-    figcaption { font-size: 9pt; color: #666666; }
-  </style>
-</head>
-<body bgcolor="#FFFFFF">
-  <div class="WordSection1">
-    ${itemsHtml}
-  </div>
-</body>
-</html>`;
-
-  const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
-  triggerDownload(blob, `${cleanFilename(filename)}.doc`);
-  showToast(`📄 Documento Word (.doc) exportado com sucesso!`);
+  showToast('⚠️ Módulo de exportação .docx indisponível. Atualize a página.');
 }
 
 /**
